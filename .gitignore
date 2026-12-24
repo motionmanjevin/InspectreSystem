@@ -1,0 +1,9 @@
+/models/*.onnx
+/media/*.mp4
+/data/
+/engine/target/
+/web/node_modules/
+/web/.next/
+/web/public/__cursor/assets/
+.env
+.env.local
