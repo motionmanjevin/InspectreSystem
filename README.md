@@ -24,8 +24,8 @@ The sample clip and the ONNX models are not stored in git. Setup downloads the m
 macOS or Linux:
 
 ```bash
-git clone <repository-url>
-cd <repository-folder>
+git clone https://github.com/motionmanjevin/InspectreSystem.git
+cd InspectreSystem
 chmod +x scripts/*.sh
 scripts/setup.sh
 ```
@@ -40,8 +40,8 @@ scripts/run-console.sh
 Windows PowerShell:
 
 ```powershell
-git clone <repository-url>
-cd <repository-folder>
+git clone https://github.com/motionmanjevin/InspectreSystem.git
+cd InspectreSystem
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
 ```
 
