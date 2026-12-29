@@ -17,7 +17,7 @@ This build is the appliance software. A later image can boot a stripped Linux ba
 - ffmpeg on `PATH`
 - About 1 GB of free disk for the detector models, build files, and dependencies
 
-The sample clip and the ONNX models are not stored in git. Setup downloads the models. Copy your entrance clip to `media/entrance.mp4`.
+Setup installs any of those tools that are missing. The sample clip and the ONNX models are not stored in git. Setup downloads the models. If `nn.mp4` or `entrance.mp4` is on the Desktop or in Downloads, setup copies it to `media/entrance.mp4`.
 
 ## Run on your computer
 
