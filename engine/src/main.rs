@@ -31,7 +31,8 @@ struct AppState {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     tracing_subscriber::fmt().with_env_filter("info").init();
-    let root = PathBuf::from(std::env::var("INSPECTRE_ROOT").unwrap_or_else(|_| ".".into()));
+    let root = find_root();
+    load_dotenv(&root);
     let profile = std::env::var("INSPECTRE_PROFILE").unwrap_or_else(|_| "dev".into());
     let (kind, model_name, score, fps, note) = profile_settings(&profile);
     let (kind, model_name, score) = detector_override(kind, model_name, score);
@@ -39,10 +40,15 @@ async fn main() -> anyhow::Result<()> {
     let archive = root.join("media").join("entrance.mp4");
     let source = std::env::var("INSPECTRE_SOURCE").unwrap_or_else(|_| archive.display().to_string());
     if !model.exists() {
-        anyhow::bail!("missing model {}", model.display());
+        anyhow::bail!(
+            "missing model {}. Run scripts/fetch-models.sh from the repository root.",
+            model.display()
+        );
     }
     if !source.starts_with("rtsp://") && !PathBuf::from(&source).exists() {
-        anyhow::bail!("missing camera source {source}");
+        anyhow::bail!(
+            "missing camera source {source}. Copy the sample clip to media/entrance.mp4, or set INSPECTRE_SOURCE to an rtsp:// camera."
+        );
     }
     std::fs::create_dir_all(root.join("data/clips"))?;
     let store = store::Store::open(root.join("data/inspectre.db").to_str().unwrap())?;
@@ -117,10 +123,50 @@ async fn main() -> anyhow::Result<()> {
         .with_state(AppState { shared });
 
     let addr = SocketAddr::from(([127, 0, 0, 1], 18765));
-    tracing::info!("inspectre engine on {addr}");
+    tracing::info!("inspectre engine on http://{addr}");
+    tracing::info!("open the console at http://127.0.0.1:18766");
     let listener = tokio::net::TcpListener::bind(addr).await?;
     axum::serve(listener, app).await?;
     Ok(())
+}
+
+fn find_root() -> PathBuf {
+    if let Ok(root) = std::env::var("INSPECTRE_ROOT") {
+        if !root.trim().is_empty() && root != "." {
+            return PathBuf::from(root);
+        }
+    }
+    let mut dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    loop {
+        if dir.join("models").is_dir() && dir.join("engine").is_dir() {
+            return dir;
+        }
+        if !dir.pop() {
+            return PathBuf::from(".");
+        }
+    }
+}
+
+fn load_dotenv(root: &std::path::Path) {
+    let Ok(text) = std::fs::read_to_string(root.join(".env")) else {
+        return;
+    };
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        let key = key.trim();
+        if key.is_empty() || std::env::var_os(key).is_some() {
+            continue;
+        }
+        let value = value.trim().trim_matches('"').trim_matches('\'');
+        // Startup only, before the pipeline thread reads the environment.
+        unsafe { std::env::set_var(key, value) };
+    }
 }
 
 fn detector_override<'a>(

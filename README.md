@@ -10,9 +10,63 @@ This build is the appliance software. A later image can boot a stripped Linux ba
 - `web/` is the operator console. It expects the engine on the same machine.
 - The sample recorder is the entrance clip. Clip requests cut a short window with ffmpeg. A real recorder can be reached with `INSPECTRE_NVR_TEMPLATE`, using `{start}`, `{end}`, and `{duration}`.
 
+## Requirements
+
+- Rust 1.92 or newer
+- Node.js 20 or newer
+- ffmpeg on `PATH`
+- About 1 GB of free disk for the detector models, build files, and dependencies
+
+The sample clip and the ONNX models are not stored in git. Setup downloads the models. Copy your entrance clip to `media/entrance.mp4`.
+
+## Run on your computer
+
+macOS or Linux:
+
+```bash
+git clone <repository-url>
+cd <repository-folder>
+chmod +x scripts/*.sh
+scripts/setup.sh
+```
+
+Copy the sample clip into `media/entrance.mp4`, then start two terminals:
+
+```bash
+scripts/run-engine.sh
+scripts/run-console.sh
+```
+
+Windows PowerShell:
+
+```powershell
+git clone <repository-url>
+cd <repository-folder>
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+```
+
+Copy the sample clip into `media\entrance.mp4`, then start two terminals:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\run-engine.ps1
+powershell -ExecutionPolicy Bypass -File scripts\run-console.ps1
+```
+
+Open [http://127.0.0.1:18766](http://127.0.0.1:18766). The engine listens on `127.0.0.1:18765`.
+
+The first engine start compiles a release build and can take several minutes. Later starts are faster.
+
+## Configuration
+
+Setup copies `.env.example` to `.env` if `.env` is missing. The engine reads that file from the repository root. Values already set in the shell win.
+
+Set `INSPECTRE_SOURCE` to an `rtsp://` URL to watch a live camera. Keep `media/entrance.mp4` as the sample archive for clip windows, or set `INSPECTRE_NVR_TEMPLATE` for the site recorder.
+
+Optional Qwen review reads `QWEN_API_KEY`, `QWEN_BASE_URL`, and `QWEN_VL_PLUS_MODEL`. Without the key, local alerts still run. Do not commit `.env`. A review sends a few frames from the event window, not the live stream.
+
 ## Models
 
-Candidates were run on the entrance footage with two CPU threads. D-FINE counts below use a 0.50 score cutoff; the appliance runs D-FINE at 0.53. Times are median inference on this build host, not a Pi 5 measurement.
+Candidates were run on the entrance footage with two CPU threads. D-FINE counts below use a 0.50 score cutoff; the appliance runs D-FINE at 0.53. Times are median inference on the build host, not a Pi 5 measurement.
 
 | Model | License | t010 people | t040 overhead | t400 crowd | Median ms |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -22,34 +76,11 @@ Candidates were run on the entrance footage with two CPU threads. D-FINE counts 
 | YOLOX-nano | Apache-2.0 | 2 | 0 | 9 | 7 |
 | YOLO11n | AGPL-3.0 | 3 | 0 | 8 | 35 |
 
-D-FINE is the detector on every profile, with the score threshold at 0.53. It is the only tested model that still found people on the overhead foreground view. The first comparison used the original 1280x720 frames. The engine analyzes 1280x720 on the dev and mini PC profiles, and 960x540 on the Pi profiles. At the smaller size, distant diners are easier to miss, and a table can still be boxed. Crowd counts are estimates.
+D-FINE is the detector on every profile, with the score threshold at 0.53. It is the only tested model that still found people on the overhead foreground view. The engine analyzes 1280x720 on the dev and mini PC profiles, and 960x540 on the Pi profiles. At the smaller size, distant diners are easier to miss, and a table can still be boxed. Crowd counts are estimates.
 
 YOLOX-tiny is faster and is available with `INSPECTRE_DETECTOR=yolox`. On this camera it missed the overhead views that the counter and waiting rules need. YOLO11n was not shipped because its weights are AGPL-3.0.
 
 Hailo inference is not available in this environment. The `pi5-hailo` profile reports that the accelerator is absent and stays on the CPU path.
-
-## Run locally
-
-```bash
-scripts/fetch-models.sh
-# place the sample clip at media/entrance.mp4
-export LIBRARY_PATH="/usr/lib/gcc/x86_64-linux-gnu/13:${LIBRARY_PATH:-}"
-INSPECTRE_ROOT="$PWD" cargo run --release --manifest-path engine/Cargo.toml
-```
-
-In another shell:
-
-```bash
-cd web
-npm install
-npm run dev -- --hostname 127.0.0.1 --port 18766
-```
-
-Open the console on port 18766. The engine listens on 127.0.0.1:18765.
-
-Set `INSPECTRE_SOURCE` to an `rtsp://` URL to watch a live camera. Keep `media/entrance.mp4` as the sample archive for clip windows, or set `INSPECTRE_NVR_TEMPLATE` for the site recorder.
-
-Optional Qwen review reads `QWEN_API_KEY`, `QWEN_BASE_URL`, and `QWEN_VL_PLUS_MODEL` from the environment. Without the key, local alerts still run. The key is not stored in the repository. A review sends a few frames from the event window, not the live stream.
 
 ## Profiles
 
